@@ -1,5 +1,6 @@
 package com.vikash.voicescribe.ui
 
+import android.content.ClipData
 import android.content.Intent
 import android.media.MediaPlayer
 import androidx.compose.foundation.layout.Box
@@ -197,15 +198,46 @@ fun DetailScreen(app: App, recordingId: String, onBack: () -> Unit) {
         context.startActivity(Intent.createChooser(send, "Share"))
     }
 
-    fun shareFile(file: File, mime: String) {
+    fun shareFile(file: File, mime: String, chooserTitle: String = "Export") {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         val send = Intent(Intent.ACTION_SEND).apply {
             type = mime
             putExtra(Intent.EXTRA_SUBJECT, rec.title)
             putExtra(Intent.EXTRA_STREAM, uri)
+            // EXTRA_STREAM alone grants the URI to the app the user picks, but not
+            // to the share sheet itself, which then logs "Could not read … metadata"
+            // and falls back to a blank, nameless preview. ClipData extends the
+            // grant to the chooser so it can show the file.
+            clipData = ClipData.newUri(context.contentResolver, rec.title, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(send, "Export"))
+        context.startActivity(Intent.createChooser(send, chooserTitle))
+    }
+
+    /**
+     * Shares the recording's own audio file. The extension varies: WAV straight
+     * after recording, M4A once the background transcode finishes, or whatever
+     * an imported file was, so the MIME type is derived rather than assumed:
+     * a generic audio MIME type makes some share targets reject the file.
+     */
+    fun shareAudio() {
+        val source = File(rec.audioPath)
+        if (!source.exists()) return
+        val mime = when (source.extension.lowercase(Locale.US)) {
+            "wav" -> "audio/wav"
+            "m4a", "mp4", "aac" -> "audio/mp4"
+            "mp3" -> "audio/mpeg"
+            "ogg", "oga" -> "audio/ogg"
+            "flac" -> "audio/flac"
+            else -> "audio/*"
+        }
+        // Off the main thread: a long recording is tens of megabytes to copy.
+        scope.launch(Dispatchers.IO) {
+            val result = runCatching { TranscriptExporter.exportAudio(context, rec) }
+            withContext(Dispatchers.Main) {
+                result.onSuccess { shareFile(it, mime, chooserTitle = "Share audio") }
+            }
+        }
     }
 
     fun export(asPdf: Boolean) {
@@ -251,12 +283,25 @@ fun DetailScreen(app: App, recordingId: String, onBack: () -> Unit) {
                             Icon(Icons.Filled.Refresh, contentDescription = "Re-transcribe")
                         }
                     }
-                    if (rec.status == TranscriptStatus.DONE) {
+                    // Audio alone is shareable, so this is no longer gated on the
+                    // transcript: before, a recording that had not been transcribed
+                    // (or whose transcript failed) showed no share button at all.
+                    if (rec.status == TranscriptStatus.DONE || hasAudio) {
                         Box {
                             IconButton(onClick = { shareMenu = true }) {
                                 Icon(Icons.Filled.Share, contentDescription = "Share or export")
                             }
                             DropdownMenu(expanded = shareMenu, onDismissRequest = { shareMenu = false }) {
+                                if (hasAudio) {
+                                    DropdownMenuItem(
+                                        text = { Text("Share audio") },
+                                        onClick = {
+                                            shareMenu = false
+                                            shareAudio()
+                                        },
+                                    )
+                                }
+                                if (rec.status == TranscriptStatus.DONE) {
                                 DropdownMenuItem(
                                     text = { Text("Share as text") },
                                     onClick = {
@@ -282,6 +327,7 @@ fun DetailScreen(app: App, recordingId: String, onBack: () -> Unit) {
                                         export(asPdf = false)
                                     },
                                 )
+                                }
                             }
                         }
                     }

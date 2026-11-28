@@ -30,6 +30,25 @@ object TranscriptExporter {
         rec.title.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().take(60)
             .ifBlank { "transcript" }
 
+    /**
+     * Copies the recording's audio into the export cache under its title, and
+     * returns the copy to share.
+     *
+     * Sharing the stored file directly works, but it is named by UUID
+     * ("64bacd3f-5d70-….wav"), which is what the recipient would receive. The
+     * copy costs one file write and is named like the PDF and DOCX exports, so
+     * everything this app sends out is named consistently. The export cache is
+     * already declared to the FileProvider and is cleared by Android under
+     * storage pressure.
+     */
+    fun exportAudio(context: Context, rec: Recording): File {
+        val source = File(rec.audioPath)
+        val ext = source.extension.ifBlank { "wav" }
+        val out = File(exportDir(context), "${baseName(rec)}.$ext")
+        source.copyTo(out, overwrite = true)
+        return out
+    }
+
     private fun metaLine(rec: Recording): String {
         val date = SimpleDateFormat("MMM d, yyyy h:mm a", Locale.getDefault())
             .format(Date(rec.createdAt))

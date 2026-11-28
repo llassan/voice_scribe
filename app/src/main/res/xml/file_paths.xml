@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="exports" path="exports/" />
+    <!--
+      Sharing the recorded audio hands the chooser a content:// URI for the file
+      under filesDir/recordings. FileProvider refuses (IllegalArgumentException)
+      any path not declared here, so without this entry "Share audio" crashes
+      rather than failing quietly. Declaring a path does not expose it: the
+      provider is not exported, and each share grants read access to one URI.
+    -->
+    <files-path name="recordings" path="recordings/" />
 </paths>
