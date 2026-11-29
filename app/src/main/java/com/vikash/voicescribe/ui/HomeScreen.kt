@@ -138,7 +138,7 @@ fun HomeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Voice Recorder", fontWeight = FontWeight.SemiBold) },
+                title = { Text("VoiceScribe", fontWeight = FontWeight.SemiBold) },
                 actions = {
                     IconButton(onClick = { importLauncher.launch(arrayOf("audio/*")) }) {
                         Icon(Icons.Filled.AudioFile, contentDescription = "Import audio")
