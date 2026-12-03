@@ -27,7 +27,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import com.vikash.voicescribe.ads.BannerAd
+import com.vikash.voicescribe.ads.InlineBannerAd
+import com.vikash.voicescribe.ads.rememberInlineBannerAd
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -91,6 +92,11 @@ fun HomeScreen(
     val session by RecorderService.session.collectAsState()
     val installed by app.models.installedIds.collectAsState()
 
+    // Held at screen level, not inside the list item: a LazyColumn disposes items
+    // that scroll out of view, which would otherwise destroy and reload the ad
+    // every time the user scrolled past it.
+    val banner = rememberInlineBannerAd()
+
     // The accuracy upgrade is pitched only once someone has recorded something
     // long enough for it to matter — a lecture or meeting, not a memo. Offering
     // it at cold start would just be the model download we removed, reworded.
@@ -151,12 +157,10 @@ fun HomeScreen(
         },
         bottomBar = {
             Column {
-                // The banner sits above the record bar, fenced off by a divider and
-                // a gap. The record button is the one control people stab at in a
-                // hurry, so the ad needs visible separation from it — an accidental
-                // click is both a bad experience and an AdMob policy problem.
-                BannerAd()
-                Spacer(Modifier.height(8.dp))
+                // No ad here any more. The banner used to sit directly above the
+                // record bar, which is the one control people stab at in a hurry —
+                // the worst neighbour an ad can have. It now lives inside the
+                // recordings list, where it is both safer and worth more.
                 HorizontalDivider()
                 RecordBar(
                     isRecording = session != null,
@@ -249,11 +253,22 @@ fun HomeScreen(
                     }
                 }
             } else {
+                // The ad goes after the first couple of recordings rather than at
+                // the top: the newest recording is what the user opened the app to
+                // find, and burying it under an ad would be a worse trade than the
+                // ad is worth. With fewer than two recordings it lands at the end.
+                val adAfter = minOf(2, recordings.size)
                 LazyColumn(
                     contentPadding = PaddingValues(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(recordings, key = { it.id }) { rec ->
+                    items(recordings.take(adAfter), key = { it.id }) { rec ->
+                        RecordingCard(rec, onClick = { onOpenRecording(rec.id) })
+                    }
+                    item(key = "banner") {
+                        InlineBannerAd(banner, Modifier.padding(horizontal = 16.dp))
+                    }
+                    items(recordings.drop(adAfter), key = { it.id }) { rec ->
                         RecordingCard(rec, onClick = { onOpenRecording(rec.id) })
                     }
                 }
