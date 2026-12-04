@@ -10,6 +10,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -57,10 +60,23 @@ private fun AppNav(app: App) {
         }
         composable("detail/{id}") { backStack ->
             val id = backStack.arguments?.getString("id") ?: return@composable
-            DetailScreen(app = app, recordingId = id, onBack = { nav.popBackStack() })
+            DetailScreen(app = app, recordingId = id, onBack = { nav.popOnce(backStack) })
         }
-        composable("models") {
-            ModelsScreen(app = app, onBack = { nav.popBackStack() })
+        composable("models") { backStack ->
+            ModelsScreen(app = app, onBack = { nav.popOnce(backStack) })
         }
     }
+}
+
+/**
+ * Pops [from] off the back stack, but only if it is still the screen on top.
+ *
+ * A screen can ask to go back more than once for the same event -- deleting a
+ * recording pops once from the button and then again when the store update
+ * recomposes the now-empty detail screen. An unguarded popBackStack() would
+ * take the home screen with it and leave the NavHost with nothing to draw,
+ * which looked like the app had gone blank.
+ */
+private fun NavController.popOnce(from: NavBackStackEntry) {
+    if (from.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) popBackStack()
 }

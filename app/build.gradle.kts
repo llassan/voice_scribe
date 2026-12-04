@@ -35,8 +35,8 @@ android {
         applicationId = "com.vikash.voicescribe"
         minSdk = 26
         targetSdk = 36
-        versionCode = 14
-        versionName = "1.7.1"
+        versionCode = 15
+        versionName = "1.7.2"
         vectorDrawables { useSupportLibrary = true }
         // Debug and any unsigned build get test ads; only release reads ads.properties.
         manifestPlaceholders["admobAppId"] = testAdmobAppId

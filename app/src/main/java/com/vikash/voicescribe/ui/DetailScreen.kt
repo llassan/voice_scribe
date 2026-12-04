@@ -170,7 +170,11 @@ fun DetailScreen(app: App, recordingId: String, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
 
     if (rec == null) {
-        onBack()
+        // The recording has gone -- deleted here, or from under us. Leaving is a
+        // side effect, so it waits for the composition to settle instead of
+        // running inside it; calling onBack() straight from here fired a second
+        // pop on top of the one the Delete button had already sent.
+        LaunchedEffect(Unit) { onBack() }
         return
     }
 
